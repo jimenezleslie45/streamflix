@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StreamFlix - Sistema de Recomendación de Películas</title>
+  <style>
+    /* StreamFlix - Estilos Principales */
+    :root {
+      --primary-color: #e50914;
+      --primary-dark: #b20710;
+      --bg-dark: #141414;
+      --bg-lighter: #1f1f1f;
+      --bg-card: #2a2a2a;
+      --text-primary: #ffffff;
+      --text-secondary: #b3b3b3;
+      --text-muted: #808080;
+      --accent-gold: #ffd700;
+      --success: #46d369;
+      --gradient-hero: linear-gradient(to top, #141414 0%, transparent 100%);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-dark); }
+    ::-webkit-scrollbar-thumb { background: var(--bg-card); border-radius: 4px; }
+
+    /* Header */
+    .header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 1000;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, transparent 100%);
+      padding: 20px 50px;
+      transition: all 0.3s ease;
+    }
+    .header.scrolled { background: var(--bg-dark); box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+    .header-content { display: flex; justify-content: space-between; align-items: center; max-width: 1400px; margin: 0 auto; }
+    
+    .logo { font-size: 2rem; font-weight: bold; color: var(--primary-color); text-decoration: none; display: flex; align-items: center; gap: 10px; }
+    .logo-icon { font-size: 2.5rem; }
+    
+    .nav { display: flex; gap: 30px; align-items: center; }
+    .nav-link { color: var(--text-secondary); text-decoration: none; font-size: 0.95rem; transition: all 0.3s; position: relative; cursor: pointer; }
+    .nav-link:hover, .nav-link.active { color: var(--text-primary); font-weight: 600; }
+    .nav-link.active::after { content: ''; position: absolute; bottom: -5px; left: 0; right: 0; height: 2px; background: var(--primary-color); }
+    
+    .header-actions { display: flex; align-items: center; gap: 20px; }
+    .search-container { position: relative; }
+    .search-input { background: var(--bg-lighter); border: 1px solid var(--text-muted); color: var(--text-primary); padding: 8px 15px 8px 40px; border-radius: 4px; font-size: 0.9rem; width: 250px; transition: all 0.3s; }
+    .search-input:focus { outline: none; border-color: var(--text-primary); width: 300px; }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+    
+    .user-menu { display: flex; align-items: center; gap: 10px; cursor: pointer; position: relative; }
+    .user-avatar { width: 35px; height: 35px; border-radius: 4px; background: var(--primary-color); display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .user-dropdown { position: absolute; top: 100%; right: 0; background: var(--bg-card); border-radius: 4px; padding: 10px 0; min-width: 200px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); display: none; }
+    .user-menu:hover .user-dropdown { display: block; }
+    .dropdown-item { padding: 10px 20px; color: var(--text-secondary); cursor: pointer; transition: all 0.3s; }
+    .dropdown-item:hover { background: var(--bg-lighter); color: var(--text-primary); }
+
+    /* Botones */
+    .btn { padding: 10px 25px; border-radius: 4px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.3s; border: none; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+    .btn-primary { background: var(--primary-color); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); transform: scale(1.02); }
+    .btn-secondary { background: transparent; color: white; border: 2px solid white; }
+    .btn-secondary:hover { background: white; color: var(--bg-dark); }
+    .btn-outline { background: transparent; color: var(--text-secondary); border: 1px solid var(--text-muted); }
+    .btn-outline:hover { border-color: var(--text-primary); color: var(--text-primary); }
+    .btn-sm { padding: 6px 15px; font-size: 0.85rem; }
+
+    /* Hero */
+    .hero { height: 85vh; position: relative; background-size: cover; background-position: center top; }
+    .hero-overlay { position: absolute; inset: 0; background: var(--gradient-hero); }
+    .hero-content { position: absolute; bottom: 25%; left: 50px; max-width: 550px; z-index: 10; }
+    .hero-title { font-size: 3.5rem; font-weight: bold; margin-bottom: 20px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+    .hero-description { font-size: 1.2rem; color: var(--text-secondary); margin-bottom: 25px; line-height: 1.8; }
+    .hero-buttons { display: flex; gap: 15px; }
+    .hero-rating { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+    .rating-badge { background: var(--accent-gold); color: var(--bg-dark); padding: 3px 10px; border-radius: 3px; font-weight: bold; font-size: 0.9rem; }
+
+    /* Main */
+    .main-container { max-width: 1400px; margin: 0 auto; padding: 30px 50px; }
+    .section { margin-bottom: 50px; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+    .section-title { font-size: 1.8rem; font-weight: 600; }
+    .section-link { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; }
+    .section-link:hover { color: var(--text-primary); }
+
+    /* Movies Carousel */
+    .movies-carousel { display: flex; gap: 15px; overflow-x: auto; padding: 20px 0; scroll-behavior: smooth; }
+    .movies-carousel::-webkit-scrollbar { display: none; }
+    
+    .movie-card { flex: 0 0 200px; background: var(--bg-card); border-radius: 8px; overflow: hidden; cursor: pointer; transition: all 0.3s; position: relative; }
+    .movie-card:hover { transform: scale(1.05); z-index: 10; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .movie-poster-placeholder { width: 100%; height: 300px; background: linear-gradient(135deg, var(--bg-lighter) 0%, var(--bg-card) 100%); display: flex; align-items: center; justify-content: center; font-size: 4rem; color: var(--text-muted); }
+    .movie-info { padding: 15px; }
+    .movie-title { font-size: 1rem; font-weight: 600; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .movie-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--text-secondary); }
+    .movie-rating { color: var(--accent-gold); font-weight: bold; }
+    .movie-genre { font-size: 0.8rem; color: var(--text-muted); margin-top: 8px; }
+    .movie-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 50%); opacity: 0; transition: all 0.3s; display: flex; flex-direction: column; justify-content: flex-end; padding: 20px; }
+    .movie-card:hover .movie-overlay { opacity: 1; }
+    .play-btn { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; background: rgba(255,255,255,0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--bg-dark); }
+
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 9999; padding: 20px; }
+    .modal-content { background: var(--bg-card); border-radius: 12px; max-width: 700px; width: 100%; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid var(--bg-lighter); }
+    .modal-title { font-size: 1.5rem; }
+    .modal-close { background: none; border: none; color: var(--text-secondary); font-size: 1.5rem; cursor: pointer; }
+    .modal-body { padding: 20px; }
+
+    /* Auth */
+    .auth-container { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--bg-dark) 0%, #1a1a2e 100%); padding: 20px; }
+    .auth-card { background: var(--bg-card); padding: 40px; border-radius: 12px; width: 100%; max-width: 450px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+    .auth-title { font-size: 2rem; text-align: center; margin-bottom: 10px; }
+    .auth-subtitle { text-align: center; color: var(--text-secondary); margin-bottom: 30px; }
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; margin-bottom: 8px; color: var(--text-secondary); font-size: 0.9rem; }
+    .form-input { width: 100%; padding: 14px 16px; background: var(--bg-lighter); border: 2px solid transparent; border-radius: 6px; color: var(--text-primary); font-size: 1rem; }
+    .form-input:focus { outline: none; border-color: var(--primary-color); }
+    .form-error { color: var(--primary-color); font-size: 0.85rem; margin-top: 5px; }
+    .auth-footer { text-align: center; margin-top: 25px; color: var(--text-secondary); }
+    .auth-footer a { color: var(--primary-color); text-decoration: none; }
+
+    /* Rating */
+    .rating-stars { display: flex; gap: 5px; margin-top: 10px; }
+    .star { font-size: 1.5rem; cursor: pointer; color: var(--text-muted); transition: all 0.3s; }
+    .star.active, .star:hover { color: var(--accent-gold); }
+
+    /* Toast */
+    .toast-container { position: fixed; top: 100px; right: 20px; z-index: 9999; }
+    .toast { background: var(--bg-card); padding: 15px 25px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 5px 20px rgba(0,0,0,0.3); animation: slideIn 0.3s ease; border-left: 4px solid var(--success); }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* Filters */
+    .search-filters { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 30px; padding: 20px; background: var(--bg-card); border-radius: 10px; }
+    .filter-group { flex: 1; min-width: 150px; }
+    .filter-label { display: block; margin-bottom: 8px; color: var(--text-secondary); font-size: 0.9rem; }
+    .filter-select { width: 100%; padding: 10px 15px; background: var(--bg-lighter); border: 1px solid var(--text-muted); border-radius: 6px; color: var(--text-primary); font-size: 0.95rem; cursor: pointer; }
+    .filter-select:focus { outline: none; border-color: var(--primary-color); }
+
+    .search-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 25px; }
+
+    /* History */
+    .history-list { display: flex; flex-direction: column; gap: 15px; }
+    .history-item { display: flex; gap: 20px; padding: 15px; background: var(--bg-card); border-radius: 8px; align-items: center; cursor: pointer; transition: all 0.3s; }
+    .history-item:hover { background: var(--bg-lighter); }
+    .history-poster { width: 80px; height: 120px; border-radius: 5px; background: var(--bg-lighter); display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+    .history-info { flex: 1; }
+    .history-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 5px; }
+    .history-meta { font-size: 0.9rem; color: var(--text-muted); }
+
+    /* Playlists */
+    .playlist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 25px; }
+    .playlist-card { background: var(--bg-card); border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.3s; }
+    .playlist-card:hover { transform: translateY(-5px); box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .playlist-thumbnail { height: 150px; background: linear-gradient(135deg, var(--primary-color) 0%, var(--bg-lighter) 100%); display: flex; align-items: center; justify-content: center; font-size: 3rem; }
+    .playlist-info { padding: 20px; }
+    .playlist-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 5px; }
+    .playlist-count { font-size: 0.9rem; color: var(--text-muted); }
+
+    /* Profile */
+    .profile-container { max-width: 1200px; margin: 0 auto; padding: 100px 50px 50px; }
+    .profile-header { display: flex; gap: 30px; align-items: center; margin-bottom: 50px; padding: 30px; background: var(--bg-card); border-radius: 12px; }
+    .profile-avatar { width: 120px; height: 120px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%); display: flex; align-items: center; justify-content: center; font-size: 3rem; font-weight: bold; }
+    .profile-info h1 { font-size: 2rem; margin-bottom: 10px; }
+    .profile-info p { color: var(--text-secondary); }
+    .profile-stats { display: flex; gap: 30px; margin-top: 15px; }
+    .stat-item { text-align: center; }
+    .stat-value { font-size: 1.5rem; font-weight: bold; color: var(--primary-color); }
+    .stat-label { font-size: 0.85rem; color: var(--text-muted); }
+
+    /* Footer */
+    .footer { background: var(--bg-lighter); padding: 50px; margin-top: 80px; }
+    .footer-content { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+    .footer-section h4 { margin-bottom: 20px; color: var(--text-secondary); }
+    .footer-section a { display: block; color: var(--text-muted); text-decoration: none; margin-bottom: 10px; font-size: 0.9rem; }
+    .footer-section a:hover { color: var(--text-primary); }
+    .footer-bottom { text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--bg-card); color: var(--text-muted); font-size: 0.85rem; }
+
+    /* Detail Actions */
+    .movie-detail-actions { display: flex; gap: 15px; margin-bottom: 30px; }
+    .movie-detail-meta { display: flex; gap: 20px; margin-bottom: 20px; color: var(--text-secondary); flex-wrap: wrap; }
+    .movie-detail-synopsis { font-size: 1.1rem; line-height: 1.8; color: var(--text-secondary); margin-bottom: 25px; }
+
+    /* Cast */
+    .cast-list { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+    .cast-item { text-align: center; width: 100px; }
+    .cast-avatar { width: 80px; height: 80px; border-radius: 50%; background: var(--bg-lighter); margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+    .cast-name { font-size: 0.85rem; color: var(--text-secondary); }
+
+    /* Comments */
+    .comments-section { margin-top: 40px; }
+    .comment { display: flex; gap: 15px; padding: 20px 0; border-bottom: 1px solid var(--bg-lighter); }
+    .comment-avatar { width: 50px; height: 50px; border-radius: 50%; background: var(--bg-lighter); display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .comment-content { flex: 1; }
+    .comment-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+    .comment-author { font-weight: 600; }
+    .comment-date { font-size: 0.85rem; color: var(--text-muted); }
+    .comment-text { color: var(--text-secondary); line-height: 1.6; }
+    .comment-rating { color: var(--accent-gold); margin-top: 10px; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .header { padding: 15px 20px; }
+      .nav { display: none; }
+      .hero-title { font-size: 2rem; }
+      .hero-content { left: 20px; right: 20px; }
+      .main-container { padding: 20px; }
+      .footer-content { grid-template-columns: repeat(2, 1fr); }
+      .profile-header { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, createContext, useContext } = React;
+
+    // Datos de películas
+    const initialMovies = [
+      { id: 1, title: "El Viaje del Destino", year: 2024, genre: ["Aventura", "Drama"], rating: 4.5, synopsis: "Un explorador descubre un secreto ancestral que cambiará su vida para siempre.", director: "María García", cast: ["Javier Bardem", "Penélope Cruz"], poster: "🎬", backdrop: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800", duration: "2h 25min", imdbRating: 8.2, language: "Español" },
+      { id: 2, title: "Sombras de la Noche", year: 2023, genre: ["Acción", "Thriller"], rating: 4.2, synopsis: "Un agente secreto debe infiltrate una organización criminal.", director: "Alejandro González", cast: ["Brad Pitt", "Eva Green"], poster: "🎭", backdrop: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800", duration: "2h 10min", imdbRating: 7.8, language: "Inglés" },
+      { id: 3, title: "Amor en el Horizonte", year: 2024, genre: ["Romance", "Drama"], rating: 4.7, synopsis: "Dos personas que creen que el amor no es para ellas se encuentran.", director: "Pedro Almodóvar", cast: ["Maribel Verdú", "Antonio de la Torre"], poster: "💕", backdrop: "https://images.unsplash.com/photo-1518676590629-3dcbd9c5a5c9?w=800", duration: "1h 55min", imdbRating: 7.5, language: "Español" },
+      { id: 4, title: "Mentes Brillantes", year: 2023, genre: ["Ciencia Ficción", "Drama"], rating: 4.8, synopsis: "En un futuro cercano, un científico crea una inteligencia artificial.", director: "Christopher Nolan", cast: ["Matthew McConaughey", "Anne Hathaway"], poster: "🧠", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 45min", imdbRating: 8.7, language: "Inglés" },
+      { id: 5, title: "La Gran Aventura", year: 2024, genre: ["Aventura", "Comedia"], rating: 4.3, synopsis: "Un grupo de amigos embarca en un viaje épico.", director: "Javier Fesser", cast: ["Santiago Segura", "Ch funny"], poster: "🏔️", backdrop: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800", duration: "1h 50min", imdbRating: 7.2, language: "Español" },
+      { id: 6, title: "El Último Samurai", year: 2023, genre: ["Acción", "Drama"], rating: 4.6, synopsis: "Un guerrero moderno descubre las tradiciones de los samurái.", director: "Martin Scorsese", cast: ["Ken Watanabe", "Tom Cruise"], poster: "⚔️", backdrop: "https://images.unsplash.com/photo-1520038410233-7141be7e6f97?w=800", duration: "2h 30min", imdbRating: 8.0, language: "Inglés" },
+      { id: 7, title: "Misterio en la Mansión", year: 2024, genre: ["Misterio", "Suspenso"], rating: 4.4, synopsis: "Una familia hereda una mansión aparentemente encantada.", director: "Guillermo del Toro", cast: ["Oscar Isaac", "Charlotte Gainsbourg"], poster: "🏚️", backdrop: "https://images.unsplash.com/photo-1509248961895-b886fded9647?w=800", duration: "2h 05min", imdbRating: 7.6, language: "Español" },
+      { id: 8, title: "Ritmo Salvaje", year: 2023, genre: ["Musical", "Drama"], rating: 4.1, synopsis: "Un joven musician de calle descubre que tiene un talento extraordinario.", director: "Damien Chazelle", cast: ["Andrew Garfield", "Emma Stone"], poster: "🎵", backdrop: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800", duration: "2h 15min", imdbRating: 7.9, language: "Inglés" },
+      { id: 9, title: "Guerreros del Pasado", year: 2024, genre: ["Fantasía", "Aventura"], rating: 4.5, synopsis: "Un joven aprendiz de magia debe detener a un antiguo evils.", director: "Peter Jackson", cast: ["Arnold Schwarzenegger", "Micheal Fassbender"], poster: "🐉", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 40min", imdbRating: 8.1, language: "Inglés" },
+      { id: 10, title: "Decisiones Difíciles", year: 2023, genre: ["Drama", "Thriller"], rating: 4.6, synopsis: "Un juez debe decidir la судьбу de alguien.", director: "Aaron Sorkin", cast: ["Denzel Washington", "Michael Fassbender"], poster: "⚖️", backdrop: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=800", duration: "2h 20min", imdbRating: 8.4, language: "Inglés" },
+      { id: 11, title: "El Chef Definitivo", year: 2024, genre: ["Comedia", "Drama"], rating: 4.2, synopsis: "Un chef reconocido pierde todo y debe empezar de cero.", director: "Jon Favreau", cast: ["Robert De Niro", "Scarlett Johansson"], poster: "👨‍🍳", backdrop: "https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=800", duration: "1h 55min", imdbRating: 7.3, language: "Español" },
+      { id: 12, title: "En las Sombras", year: 2023, genre: ["Acción", "Crimen"], rating: 4.3, synopsis: "Un expolicía se ve obligado a regresar al mundo del crimen.", director: "Chad Stahelski", cast: ["Keanu Reeves", "Halle Berry"], poster: "🔫", backdrop: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800", duration: "2h 25min", imdbRating: 7.7, language: "Inglés" }
+    ];
+
+    // Telenovelas
+    const telenovelas = [
+      { id: 101, title: "Pasión de Gavilanes", year: 2023, genre: ["Drama", "Romance"], rating: 4.8, synopsis: "Dos familias enemigas vinculadas por el amor y la venganza.", director: "Sergio Cabrera", cast: ["Miguel Varoni", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "45min", imdbRating: 8.5, type: "Telenovela", country: "Colombiana" },
+      { id: 102, title: "Yo Soy Betty, la Fea", year: 2020, genre: ["Comedia", "Romance"], rating: 4.9, synopsis: "La historia de una mujer inteligente que trabaja en una empresa de moda.", director: "Mario Ribero", cast: ["Ana María Oyarzún", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "45min", imdbRating: 9.1, type: "Telenovela", country: "Colombiana" },
+      { id: 103, title: "La Usurpadora", year: 2023, genre: ["Drama", "Romance"], rating: 4.7, synopsis: "Dos sisters gemelas separadas al nacer, una vil y otra bondadosa.", director: "Carlos Guerra", cast: ["Gabriela Spanic", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "45min", imdbRating: 8.3, type: "Telenovela", country: "Mexicana" },
+      { id: 104, title: "La Casa de las Flores", year: 2020, genre: ["Comedia", "Drama"], rating: 4.6, synopsis: "Una familia disfuncional con secretos que sale a la luz.", director: "Darío Step", cast: ["Verónica Langer", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "45min", imdbRating: 8.0, type: "Telenovela", country: "Española" },
+      { id: 105, title: "Kara Sevda", year: 2019, genre: ["Romance", "Drama"], rating: 4.9, synopsis: "Un amor prohibido entre dos jóvenes de familias enemigas.", director: "Keren Teker", cast: ["NOTELE", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "90min", imdbRating: 8.8, type: "Telenovela", country: "Turca" },
+      { id: 106, title: "Las Mil y Una Noches", year: 2020, genre: ["Romance", "Drama"], rating: 4.8, synopsis: "Una historia de amor entre un emir y una estudiante.", director: "NOTELE", cast: ["NOTELE", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "90min", imdbRating: 8.6, type: "Telenovela", country: "Turca" },
+      { id: 107, title: "Terremoto", year: 2024, genre: ["Drama"], rating: 4.5, synopsis: "Una familia mexicana enfrenta grandes desafíos.", director: "NOTELE", cast: ["NOTELE", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "45min", imdbRating: 7.8, type: "Telenovela", country: "Mexicana" },
+      { id: 108, title: "Doctoras", year: 2024, genre: ["Drama", "Médico"], rating: 4.4, synopsis: "La vida de un grupo de doctoras en un hospital.", director: "NOTELE", cast: ["NOTELE", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=800", duration: "45min", imdbRating: 7.5, type: "Telenovela", country: "Colombiana" }
+    ];
+
+    // Series
+    const series = [
+      { id: 201, title: "Breaking Bad", year: 2008, genre: ["Drama", "Crimen"], rating: 4.9, synopsis: "Un profesor de química se convierte en fabricante de metanfetaminas.", director: "Vince Gilligan", cast: ["Bryan Cranston", "Aaron Paul"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "50min", imdbRating: 9.5, type: "Serie" },
+      { id: 202, title: "La Casa de Papel", year: 2017, genre: ["Acción", "Thriller"], rating: 4.8, synopsis: "Un grupo de ladrones planea el mayor robo de la historia.", director: "Álex Pina", cast: ["Úrsula Corberó", "Álvaro Morte"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "50min", imdbRating: 8.2, type: "Serie" },
+      { id: 203, title: "Stranger Things", year: 2016, genre: ["Ciencia Ficción", "Terror"], rating: 4.8, synopsis: "Niños descubren secretos sobrenaturales en un pequeño pueblo.", director: "The Duffer Brothers", cast: ["Millie Bobby Brown", "Finn Wolfhard"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "50min", imdbRating: 8.7, type: "Serie" },
+      { id: 204, title: "El Señor de los Cielos", year: 2013, genre: ["Drama", "Crimen"], rating: 4.5, synopsis: "La vida de un capo del narcotráfico mexicano.", director: "NOTELE", cast: ["NOTELE", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "45min", imdbRating: 7.8, type: "Serie" },
+      { id: 205, title: "Narcos", year: 2015, genre: ["Drama", "Crimen"], rating: 4.7, synopsis: "La historia del cártel de Medellín y el DEA.", director: "Chris Brancato", cast: ["Wagner Moura", "Pedro Pascal"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "50min", imdbRating: 8.8, type: "Serie" },
+      { id: 206, title: "Game of Thrones", year: 2011, genre: ["Fantasía", "Acción"], rating: 4.9, synopsis: "Nobles familias luchan por el控制 del Trono de Hierro.", director: "David Benioff", cast: ["Emilia Clarke", "Kit Harington"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "60min", imdbRating: 9.2, type: "Serie" },
+      { id: 207, title: "Money Heist", year: 2017, genre: ["Acción", "Thriller"], rating: 4.8, synopsis: "Versión inglés de La Casa de Papel.", director: "Álex Pina", cast: ["Úrsula Corberó", "Álvaro Morte"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "50min", imdbRating: 8.2, type: "Serie" },
+      { id: 208, title: "El Chavo", year: 1972, genre: ["Comedia"], rating: 4.9, synopsis: "Las aventuras de un niño huérfano en una vecindad.", director: "Roberto Gómez", cast: ["Roberto Gómez", "NOTELE"], poster: "📺", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "30min", imdbRating: 8.1, type: "Serie", country: "Mexicana" }
+    ];
+
+    // Películas por género
+    const moviesComedia = [
+      { id: 301, title: "Qué Paso Ayer", year: 2009, genre: ["Comedia"], rating: 4.3, synopsis: "Una despedida de soltero que sale terriblemente mal.", director: "Todd Phillips", cast: ["Bradley Cooper", "Zach Galifianakis"], poster: "😂", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 40min", imdbRating: 7.7, type: "Película" },
+      { id: 302, title: "Mi Villano Favorito", year: 2010, genre: ["Comedia", "Animación"], rating: 4.5, synopsis: "Un villano se convierte en padre adoptivo.", director: "Pierre Coffin", cast: ["Steve Carell", "NOTELE"], poster: "😂", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 35min", imdbRating: 7.6, type: "Película" },
+      { id: 303, title: "El Mago de las Locuras", year: 2023, genre: ["Comedia"], rating: 4.2, synopsis: "Un mago/amateur intenta recuperar su reputación.", director: "NOTELE", cast: ["NOTELE", "NOTELE"], poster: "😂", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 50min", imdbRating: 7.2, type: "Película" },
+      { id: 304, title: "Scary Movie", year: 2000, genre: ["Comedia", "Terror"], rating: 4.1, synopsis: "Parodia de películas de terror.", director: "Keenen Ivory", cast: ["Anna Faris", "Jon Abrahams"], poster: "😂", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 28min", imdbRating: 6.2, type: "Película" }
+    ];
+
+    const moviesTerror = [
+      { id: 401, title: "El Conjuro", year: 2013, genre: ["Terror", "Suspenso"], rating: 4.6, synopsis: "Un matrimonio investiga posecciones demoníacas.", director: "James Wan", cast: ["Vera Farmiga", "Patrick Wilson"], poster: "👻", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 52min", imdbRating: 7.5, type: "Película" },
+      { id: 402, title: "It", year: 2017, genre: ["Terror"], rating: 4.5, synopsis: "Un payaso terrorífico acecha a los niños de un pueblo.", director: "Andy Muschietti", cast: ["Bill Skarsgård", "Jaeden Martell"], poster: "👻", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 15min", imdbRating: 7.3, type: "Película" },
+      { id: 403, title: "La Monja", year: 2018, genre: ["Terror"], rating: 4.3, synopsis: "Un sacerdote y una novicia investigan una muerte en un convento.", director: "Corin Hardy", cast: ["Demián Bichir", "Taissa Farmiga"], poster: "👻", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 36min", imdbRating: 5.3, type: "Película" },
+      { id: 404, title: "Anabelle", year: 2014, genre: ["Terror"], rating: 4.2, synopsis: "Una muñeca possessed causa terror.", director: "John Leonetti", cast: ["Annabelle Wallis", "Ward Horton"], poster: "👻", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 39min", imdbRating: 5.4, type: "Película" }
+    ];
+
+    const moviesDrama = [
+      { id: 501, title: "La La Land", year: 2016, genre: ["Drama", "Musical"], rating: 4.7, synopsis: "Un músico de jazz y una actriz se enamoran en Los Ángeles.", director: "Damien Chazelle", cast: ["Ryan Gosling", "Emma Stone"], poster: "🎭", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 8min", imdbRating: 8.0, type: "Película" },
+      { id: 502, title: "El Padrino", year: 1972, genre: ["Drama", "Crimen"], rating: 4.9, synopsis: "La familia Corleone dominate el mundo del narcotráfico.", director: "Francis Ford Coppola", cast: ["Marlon Brando", "Al Pacino"], poster: "🎭", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 55min", imdbRating: 9.2, type: "Película" },
+      { id: 503, title: "Forrest Gump", year: 1994, genre: ["Drama", "Comedia"], rating: 4.8, synopsis: "La vida extraordinaria de un hombre con bajo coeficiente intelectual.", director: "Robert Zemeckis", cast: ["Tom Hanks", "Robin Wright"], poster: "🎭", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 22min", imdbRating: 8.8, type: "Película" },
+      { id: 504, title: "Crepúsculo", year: 2008, genre: ["Drama", "Romance"], rating: 4.4, synopsis: "Una adolescente se enamora de un vampiro.", director: "Catherine Hardwicke", cast: ["Kristen Stewart", "Robert Pattinson"], poster: "🎭", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 2min", imdbRating: 5.2, type: "Película" }
+    ];
+
+    const moviesAccion = [
+      { id: 601, title: "Rápido y Furioso 9", year: 2021, genre: ["Acción"], rating: 4.3, synopsis: "Dom Toretto enfrenta a su hermano perdido.", director: "Justin Lin", cast: ["Vin Diesel", "John Cena"], poster: "💥", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 23min", imdbRating: 5.2, type: "Película" },
+      { id: 602, title: "Misión Imposible", year: 2015, genre: ["Acción", "Thriller"], rating: 4.6, synopsis: "Ethan Hunt debe prevenir un ataque terrorista.", director: "Christopher McQuarrie", cast: ["Tom Cruise", "Jeremy Renner"], poster: "💥", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 31min", imdbRating: 7.4, type: "Película" },
+      { id: 603, title: "Avatar", year: 2009, genre: ["Acción", "Ciencia Ficción"], rating: 4.8, synopsis: "Un marine se integra a una civilización alienígena.", director: "James Cameron", cast: ["Sam Worthington", "Zoe Saldana"], poster: "💥", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 42min", imdbRating: 7.9, type: "Película" },
+      { id: 604, title: "Transformers", year: 2007, genre: ["Acción", "Ciencia Ficción"], rating: 4.4, synopsis: "Robots alienígenas llegan a la Tierra.", director: "Michael Bay", cast: ["Shia LaBeouf", "Megan Fox"], poster: "💥", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 24min", imdbRating: 7.1, type: "Película" }
+    ];
+
+    const moviesAmor = [
+      { id: 701, title: "Titanic", year: 1997, genre: ["Romance", "Drama"], rating: 4.8, synopsis: "Una joven aristócrata se enamora de un artista pobre.", director: "James Cameron", cast: ["Leonardo DiCaprio", "Kate Winslet"], poster: "💕", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "3h 14min", imdbRating: 7.9, type: "Película" },
+      { id: 702, title: "El Diario de Noa", year: 2004, genre: ["Romance", "Drama"], rating: 4.7, synopsis: "Un hombre espera a su amor verdadero durante años.", director: "Nick Cassavetes", cast: ["Ryan Gosling", "Rachel McAdams"], poster: "💕", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 4min", imdbRating: 7.8, type: "Película" },
+      { id: 703, title: "A Star is Born", year: 2018, genre: ["Romance", "Musical"], rating: 4.6, synopsis: "Una cantante emergentes se enamora de un artista establecido.", director: "Bradley Cooper", cast: ["Lady Gaga", "Bradley Cooper"], poster: "💕", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 16min", imdbRating: 7.6, type: "Película" },
+      { id: 704, title: "Crazy Rich Asians", year: 2018, genre: ["Romance", "Comedia"], rating: 4.4, synopsis: "Una mujer conoce a la familia de su novio.", director: "Jon M. Chu", cast: [" Constance Wu", "Henry Golding"], poster: "💕", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 1min", imdbRating: 6.9, type: "Película" }
+    ];
+
+    // Castellano (películas en español)
+    const moviesCastellano = [
+      { id: 801, title: "La lengua de las mariposas", year: 1999, genre: ["Drama"], rating: 4.7, synopsis: "Un profesor jubilado revive su pasado.", director: "José Luis Cuerda", cast: ["Fernando Fernán Gómez", "NOTELE"], poster: "🇪🇸", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 45min", imdbRating: 7.7, type: "Película", language: "Español" },
+      { id: 802, title: "Mar Adentro", year: 2004, genre: ["Drama"], rating: 4.6, synopsis: "La historia real de Ramón Sampedro.", director: "Alejandro Amenábar", cast: ["Javier Bardem", "NOTELE"], poster: "🇪🇸", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "2h 5min", imdbRating: 8.0, type: "Película", language: "Español" },
+      { id: 803, title: "El Orfanato", year: 2007, genre: ["Terror", "Suspenso"], rating: 4.5, synopsis: "Una madre busca a su hijo adoptado.", director: "J.A. Bayona", cast: ["Belén Rueda", "NOTELE"], poster: "🇪🇸", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 45min", imdbRating: 7.4, type: "Película", language: "Español" },
+      { id: 804, title: "Ahora o Nunca", year: 2015, genre: ["Comedia", "Romance"], rating: 4.3, synopsis: "Una mujer intenta recuperar a su exnovio.", director: "NOTELE", cast: ["NOTELE", "NOTELE"], poster: "🇪🇸", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 30min", imdbRating: 6.5, type: "Película", language: "Español" }
+    ];
+
+    // Animación
+    const animacion = [
+      { id: 901, title: "Spider-Man: Into the Spider-Verse", year: 2018, genre: ["Animación", "Acción"], rating: 4.9, synopsis: "Miles Morales se convierte en Spider-Man.", director: "Bob Persichetti", cast: ["Shameik Moore", "Hailee Steinfeld"], poster: "🕷️", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 57min", imdbRating: 8.4, type: "Animación" },
+      { id: 902, title: "Toy Story 4", year: 2019, genre: ["Animación", "Comedia"], rating: 4.7, synopsis: "Woody y Buzz buscan a Forky.", director: "Josh Cooley", cast: ["Tom Hanks", "Tim Allen"], poster: "🧸", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 40min", imdbRating: 7.7, type: "Animación" },
+      { id: 903, title: "El Rey León", year: 2019, genre: ["Animación", "Drama"], rating: 4.6, synopsis: "Remake live action del clásico de Disney.", director: "Jon Favreau", cast: ["Donald Glover", "Beyoncé"], poster: "🦁", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 58min", imdbRating: 6.8, type: "Animación" },
+      { id: 904, title: "Coco", year: 2017, genre: ["Animación", "Musical"], rating: 4.8, synopsis: "Un niño descubre la tradición del Día de los Muertos.", director: "Lee Unkrich", cast: ["Anthony Gonzalez", "Gael García Bernal"], poster: "💀", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 45min", imdbRating: 8.4, type: "Animación" },
+      { id: 905, title: "Intensa-Mente", year: 2015, genre: ["Animación", "Comedia"], rating: 4.7, synopsis: "Las emociones de una niña pequeña.", director: "Pete Docter", cast: ["Amy Poehler", "Bill Hader"], poster: "🎢", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 35min", imdbRating: 8.1, type: "Animación" },
+      { id: 906, title: "Dragon Ball Super: Broly", year: 2018, genre: ["Animación", "Acción"], rating: 4.6, synopsis: "Goku se enfrenta a Broly.", director: "Tadayoshi Yamamuro", cast: ["Masako Nozawa", "NOTELE"], poster: "🐉", backdrop: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800", duration: "1h 40min", imdbRating: 7.7, type: "Animación" }
+    ];
+
+    // Top 10 más vistas
+    const topMovies = [...initialMovies].sort((a, b) => b.imdbRating - a.imdbRating).slice(0, 10);
+
+    const AppContext = createContext();
+
+    const AppProvider = ({ children }) => {
+      const [user, setUser] = useState(() => {
+        const saved = localStorage.getItem('streamflix_user');
+        return saved ? JSON.parse(saved) : null;
+      });
+      const [movies] = useState(initialMovies);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [searchResults, setSearchResults] = useState([]);
+      const [viewHistory, setViewHistory] = useState(() => {
+        const saved = localStorage.getItem('streamflix_history');
+        return saved ? JSON.parse(saved) : [];
+      });
+      const [playlists, setPlaylists] = useState(() => {
+        const saved = localStorage.getItem('streamflix_playlists');
+        return saved ? JSON.parse(saved) : [];
+      });
+      const [userRatings, setUserRatings] = useState(() => {
+        const saved = localStorage.getItem('streamflix_ratings');
+        return saved ? JSON.parse(saved) : {};
+      });
+      const [recommendations, setRecommendations] = useState([]);
+      const [toasts, setToasts] = useState([]);
+
+      useEffect(() => { localStorage.setItem('streamflix_user', JSON.stringify(user)); }, [user]);
+      useEffect(() => { localStorage.setItem('streamflix_history', JSON.stringify(viewHistory)); }, [viewHistory]);
+      useEffect(() => { localStorage.setItem('streamflix_playlists', JSON.stringify(playlists)); }, [playlists]);
+      useEffect(() => { localStorage.setItem('streamflix_ratings', JSON.stringify(userRatings)); }, [userRatings]);
+
+      useEffect(() => {
+        if (user && Object.keys(userRatings).length > 0) {
+          const likedGenres = {};
+          ratedMovies = Object.entries(userRatings);
+          ratedMovies.forEach(([movieId, rating]) => {
+            if (rating >= 3) {
+              const movie = movies.find(m => m.id === parseInt(movieId));
+              if (movie) {
+                movie.genre.forEach(g => { likedGenres[g] = (likedGenres[g] || 0) + rating; });
+              }
+            }
+          });
+          const scoredMovies = movies.map(movie => {
+            let score = 0;
+            movie.genre.forEach(g => { score += (likedGenres[g] || 0) * 2; });
+            score += Math.random() * 2;
+            return { ...movie, score };
+          });
+          const ratedIds = ratedMovies.map(([id]) => parseInt(id));
+          const recommended = scoredMovies.filter(m => !ratedIds.includes(m.id)).sort((a, b) => b.score - a.score).slice(0, 6);
+          setRecommendations(recommended);
+        }
+      }, [userRatings, movies, user]);
+
+      const login = (email, password) => {
+        setTimeout(() => {
+          setUser({ id: Date.now(), email, name: email.split('@')[0], createdAt: new Date().toISOString() });
+          showToast('¡Bienvenido a StreamFlix!', 'success');
+        }, 500);
+      };
+
+      const register = (name, email, password) => {
+        setTimeout(() => {
+          setUser({ id: Date.now(), name, email, createdAt: new Date().toISOString() });
+          showToast('¡Cuenta creada exitosamente!', 'success');
+        }, 500);
+      };
+
+      const logout = () => { setUser(null); setViewHistory([]); setPlaylists([]); setUserRatings({}); setRecommendations([]); showToast('Sesión cerrada', 'info'); };
+
+      const searchMovies = (query) => {
+        setSearchQuery(query);
+        if (!query.trim()) { setSearchResults([]); return; }
+        const results = movies.filter(movie => {
+          const q = query.toLowerCase();
+          return movie.title.toLowerCase().includes(q) || movie.genre.some(g => g.toLowerCase().includes(q)) || movie.director.toLowerCase().includes(q) || movie.cast.some(c => c.toLowerCase().includes(q)) || movie.year.toString().includes(query);
+        });
+        setSearchResults(results);
+      };
+
+      const addToHistory = (movie) => {
+        const existing = viewHistory.findIndex(m => m.id === movie.id);
+        if (existing >= 0) {
+          const updated = [...viewHistory];
+          updated[existing] = { ...movie, lastWatched: new Date().toISOString() };
+          setViewHistory(updated);
+        } else {
+          setViewHistory([{ ...movie, lastWatched: new Date().toISOString() }, ...viewHistory]);
+        }
+      };
+
+      const rateMovie = (movieId, rating) => {
+        setUserRatings({ ...userRatings, [movieId]: rating });
+        showToast('¡Calificación guardada!', 'success');
+      };
+
+      const createPlaylist = (name) => {
+        setPlaylists([...playlists, { id: Date.now(), name, movies: [], createdAt: new Date().toISOString() }]);
+        showToast(`Lista "${name}" creada`, 'success');
+      };
+
+      const addToPlaylist = (playlistId, movie) => {
+        setPlaylists(playlists.map(p => {
+          if (p.id === playlistId) {
+            if (p.movies.find(m => m.id === movie.id)) return p;
+            return { ...p, movies: [...p.movies, movie] };
+          }
+          return p;
+        }));
+        showToast('Película añadida', 'success');
+      };
+
+      const showToast = (message, type = 'info') => {
+        const id = Date.now();
+        setToasts(prev => [...prev, { id, message, type }]);
+        setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3000);
+      };
+
+      const getAllGenres = () => {
+        const genres = new Set();
+        movies.forEach(m => m.genre.forEach(g => genres.add(g)));
+        return Array.from(genres);
+      };
+
+      return (
+        <AppContext.Provider value={{ user, movies, searchQuery, searchResults, viewHistory, playlists, userRatings, recommendations, toasts, login, register, logout, searchMovies, addToHistory, rateMovie, createPlaylist, addToPlaylist, getAllGenres }}>
+          {children}
+        </AppContext.Provider>
+      );
+    };
+
+    const useApp = () => useContext(AppContext);
+
+    const Header = ({ currentPage, setCurrentPage }) => {
+      const { user, logout, searchMovies } = useApp();
+      const [scrolled, setScrolled] = useState(false);
+      const [searchValue, setSearchValue] = useState('');
+
+      useEffect(() => {
+        const handleScroll = () => setScrolled(window.scrollY > 50);
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+      }, []);
+
+      const handleSearch = (e) => {
+        const value = e.target.value;
+        setSearchValue(value);
+        searchMovies(value);
+        if (value) setCurrentPage('search');
+      };
+
+      return (
+        <header className={`header ${scrolled ? 'scrolled' : ''}`}>
+          <div className="header-content">
+            <a href="#" className="logo" onClick={(e) => { e.preventDefault(); setCurrentPage('home'); }}>
+              <span className="logo-icon">🎬</span><span>StreamFlix</span>
+            </a>
+            <nav className="nav">
+              <a className={`nav-link ${currentPage === 'home' ? 'active' : ''}`} onClick={() => setCurrentPage('home')}>Inicio</a>
+              <a className={`nav-link ${currentPage === 'movies' ? 'active' : ''}`} onClick={() => setCurrentPage('movies')}>Películas</a>
+              {user && <>
+                <a className={`nav-link ${currentPage === 'recommendations' ? 'active' : ''}`} onClick={() => setCurrentPage('recommendations')}>Para Ti</a>
+                <a className={`nav-link ${currentPage === 'history' ? 'active' : ''}`} onClick={() => setCurrentPage('history')}>Mi Historial</a>
+                <a className={`nav-link ${currentPage === 'playlists' ? 'active' : ''}`} onClick={() => setCurrentPage('playlists')}>Mis Listas</a>
+              </>}
+            </nav>
+            <div className="header-actions">
+              <div className="search-container">
+                <span className="search-icon">🔍</span>
+                <input type="text" className="search-input" placeholder="Buscar películas..." value={searchValue} onChange={handleSearch} />
+              </div>
+              {user ? (
+                <div className="user-menu">
+                  <div className="user-avatar">{user.name.charAt(0).toUpperCase()}</div>
+                  <div className="user-dropdown">
+                    <div className="dropdown-item" onClick={() => setCurrentPage('profile')}>Mi Perfil</div>
+                    <div className="dropdown-item" onClick={() => setCurrentPage('history')}>Historial</div>
+                    <div className="dropdown-item" onClick={logout}>Cerrar Sesión</div>
+                  </div>
+                </div>
+              ) : (
+                <button className="btn btn-primary btn-sm" onClick={() => setCurrentPage('login')}>Iniciar Sesión</button>
+              )}
+            </div>
+          </div>
+        </header>
+      );
+    };
+
+    const MovieCard = ({ movie, onClick }) => (
+      <div className="movie-card" onClick={() => onClick(movie)}>
+        <div className="movie-poster-placeholder">{movie.poster}</div>
+        <div className="movie-overlay"><div className="play-btn">▶</div></div>
+        <div className="movie-info">
+          <h3 className="movie-title">{movie.title}</h3>
+          <div className="movie-meta"><span>{movie.year}</span><span className="movie-rating">★ {movie.rating}</span></div>
+          <div className="movie-genre">{movie.genre.join(', ')}</div>
+        </div>
+      </div>
+    );
+
+    const MoviesCarousel = ({ title, movies, onMovieClick }) => {
+      if (!movies || movies.length === 0) return null;
+      return (
+        <section className="section">
+          <div className="section-header"><h2 className="section-title">{title}</h2></div>
+          <div className="movies-carousel">
+            {movies.map(movie => <MovieCard key={movie.id} movie={movie} onClick={onMovieClick} />)}
+          </div>
+        </section>
+      );
+    };
+
+    const MovieDetail = ({ movie, onClose }) => {
+      const { user, rateMovie, userRatings, addToPlaylist, playlists, addToHistory } = useApp();
+      const [rating, setRating] = useState(userRatings[movie.id] || 0);
+
+      useEffect(() => { addToHistory(movie); }, [movie.id]);
+
+      const handleRate = (value) => {
+        setRating(value);
+        if (user) rateMovie(movie.id, value);
+      };
+
+      const handleAddToPlaylist = (playlistId) => {
+        addToPlaylist(playlistId, movie);
+      };
+
+      return (
+        <div className="modal-overlay" onClick={onClose}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 className="modal-title">{movie.title}</h2>
+              <button className="modal-close" onClick={onClose}>✕</button>
+            </div>
+            <div className="modal-body">
+              <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: '30px' }}>
+                <div className="movie-poster-placeholder" style={{ height: '300px', fontSize: '4rem' }}>{movie.poster}</div>
+                <div>
+                  <div className="movie-detail-meta">
+                    <span>📅 {movie.year}</span><span>⏱️ {movie.duration}</span><span>⭐ {movie.imdbRating}/10</span>
+                    <span className="movie-rating">★ {movie.rating}</span>
+                  </div>
+                  <div className="movie-genre" style={{ marginBottom: '15px' }}>{movie.genre.join(' • ')}</div>
+                  <p className="movie-detail-synopsis">{movie.synopsis}</p>
+                  <div className="movie-detail-actions">
+                    <button className="btn btn-primary btn-lg">▶ Reproducir</button>
+                    <button className="btn btn-outline" onClick={() => alert('Añadido a tu lista!')}>+ Mi Lista</button>
+                  </div>
+                  {user && (
+                    <div style={{ marginTop: '20px' }}>
+                      <h4>Califica:</h4>
+                      <div className="rating-stars">
+                        {[1,2,3,4,5].map(star => <span key={star} className={`star ${rating >= star ? 'active' : ''}`} onClick={() => handleRate(star)}>★</span>)}
+                      </div>
+                    </div>
+                  )}
+                  <div style={{ marginTop: '20px' }}><h4>Director:</h4><p style={{color:'var(--text-secondary)'}}>{movie.director}</p></div>
+                </div>
+              </div>
+              <div className="comments-section">
+                <h3>Comentarios</h3>
+                <div className="comment">
+                  <div className="comment-avatar">C</div>
+                  <div className="comment-content">
+                    <div className="comment-header"><span className="comment-author">Carlos M.</span><span className="comment-date">Hace 2 días</span></div>
+                    <p className="comment-text">¡Excelente película! Me mantuvo intrigado hasta el final.</p>
+                    <div className="comment-rating">★★★★★</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const HomePage = ({ onMovieClick, setCurrentPage }) => {
+      const { movies, recommendations, user } = useApp();
+      return (
+        <div>
+          <div className="hero" style={{ backgroundImage: `url(${movies[0].backdrop})` }}>
+            <div className="hero-overlay"></div>
+            <div className="hero-content">
+              <div className="hero-rating"><span className="rating-badge">{movies[0].imdbRating}</span><span style={{color:'var(--text-secondary)'}}>{movies[0].year}</span><span style={{color:'var(--text-secondary)'}}>{movies[0].duration}</span></div>
+              <h1 className="hero-title">{movies[0].title}</h1>
+              <p className="hero-description">{movies[0].synopsis}</p>
+              <div className="hero-buttons">
+                <button className="btn btn-primary btn-lg" onClick={() => onMovieClick(movies[0])}>▶ Reproducir</button>
+                <button className="btn btn-secondary btn-lg" onClick={() => onMovieClick(movies[0])}>+ Mi Lista</button>
+              </div>
+            </div>
+          </div>
+          <div className="main-container">
+            {user && recommendations.length > 0 && <MoviesCarousel title="🎯 Recomendado para Ti" movies={recommendations} onMovieClick={onMovieClick} />}
+            <MoviesCarousel title="🔥 Top 10 Más Vistas" movies={topMovies} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="📺 Telenovelas Mexicanas" movies={telenovelas.filter(t => t.country === 'Mexicana')} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="📺 Telenovelas Colombianas" movies={telenovelas.filter(t => t.country === 'Colombiana')} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="📺 Telenovelas Españolas" movies={telenovelas.filter(t => t.country === 'Española')} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="📺 Telenovelas Turcas" movies={telenovelas.filter(t => t.country === 'Turca')} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="📺 Series Populares" movies={series} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="😂 Comedia" movies={moviesComedia} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="👻 Terror" movies={moviesTerror} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="🎭 Drama" movies={moviesDrama} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="💥 Acción" movies={moviesAccion} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="💕 Amor" movies={moviesAmor} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="🇪🇸 En Castellano" movies={moviesCastellano} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="🧸 Animación" movies={animacion} onMovieClick={onMovieClick} />
+            <MoviesCarousel title="🎬 Todas las Películas" movies={movies} onMovieClick={onMovieClick} />
+          </div>
+        </div>
+      );
+    };
+
+    const MoviesPage = ({ onMovieClick }) => {
+      const { movies, getAllGenres } = useApp();
+      const genres = getAllGenres();
+      const [filters, setFilters] = useState({ genre: '', year: '', rating: '' });
+      const filteredMovies = movies.filter(m => {
+        if (filters.genre && !m.genre.includes(filters.genre)) return false;
+        if (filters.year && m.year.toString() !== filters.year) return false;
+        if (filters.rating && m.rating < parseFloat(filters.rating)) return false;
+        return true;
+      });
+
+      return (
+        <div className="main-container" style={{ paddingTop: '100px' }}>
+          <h1 style={{ marginBottom: '30px' }}>Explorar Películas</h1>
+          <div className="search-filters">
+            <div className="filter-group">
+              <label className="filter-label">Género</label>
+              <select className="filter-select" value={filters.genre} onChange={e => setFilters({...filters, genre: e.target.value})}>
+                <option value="">Todos</option>
+                {genres.map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+            <div className="filter-group">
+              <label className="filter-label">Año</label>
+              <select className="filter-select" value={filters.year} onChange={e => setFilters({...filters, year: e.target.value})}>
+                <option value="">Todos</option>
+                {[2024,2023,2022,2021,2020].map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+            <div className="filter-group">
+              <label className="filter-label">Calificación</label>
+              <select className="filter-select" value={filters.rating} onChange={e => setFilters({...filters, rating: e.target.value})}>
+                <option value="">Cualquiera</option>
+                <option value="4.5">4.5+ ★</option>
+                <option value="4">4+ ★</option>
+              </select>
+            </div>
+          </div>
+          <div className="search-results">
+            {filteredMovies.map(movie => <MovieCard key={movie.id} movie={movie} onClick={onMovieClick} />)}
+          </div>
+        </div>
+      );
+    };
+
+    const RecommendationsPage = ({ onMovieClick }) => {
+      const { recommendations, user, userRatings } = useApp();
+      if (!user) return <div className="main-container" style={{ paddingTop: '100px', textAlign: 'center' }}><h2>Inicia sesión para ver recomendaciones</h2></div>;
+      const hasRatings = Object.keys(userRatings).length > 0;
+
+      return (
+        <div className="main-container" style={{ paddingTop: '100px' }}>
+          <h1>🎯 Recomendaciones para Ti</h1>
+          <p style={{color:'var(--text-secondary)', marginBottom:'30px'}}>Basadas en tus calificaciones</p>
+          {hasRatings ? (
+            <div style={{ background:'var(--bg-card)', padding:'30px', borderRadius:'15px' }}>
+              <p style={{ marginBottom:'20px' }}>Has calificado {Object.keys(userRatings).length} películas!</p>
+              <div className="movies-carousel" style={{ overflowX:'visible' }}>
+                {recommendations.map(movie => <MovieCard key={movie.id} movie={movie} onClick={onMovieClick} />)}
+              </div>
+            </div>
+          ) : (
+            <div style={{ textAlign:'center', padding:'50px' }}>
+              <span style={{ fontSize:'4rem' }}>📊</span>
+              <h3 style={{ marginTop:'20px' }}>¡Empieza a calificar películas!</h3>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const HistoryPage = ({ onMovieClick }) => {
+      const { viewHistory, user } = useApp();
+      if (!user) return <div className="main-container" style={{ paddingTop: '100px', textAlign: 'center' }}><h2>Inicia sesión para ver tu historial</h2></div>;
+
+      return (
+        <div className="main-container" style={{ paddingTop: '100px' }}>
+          <h1>📺 Mi Historial</h1>
+          {viewHistory.length === 0 ? (
+            <div style={{ textAlign:'center', padding:'50px' }}><span style={{ fontSize:'4rem' }}>📭</span><h3>No has visto películas aún</h3></div>
+          ) : (
+            <div className="history-list">
+              {viewHistory.map((movie, i) => (
+                <div key={i} className="history-item" onClick={() => onMovieClick(movie)}>
+                  <div className="history-poster">{movie.poster}</div>
+                  <div className="history-info">
+                    <h3 className="history-title">{movie.title}</h3>
+                    <p className="history-meta">{movie.year} • {movie.genre.join(', ')}</p>
+                  </div>
+                  <button className="btn btn-primary btn-sm">▶ Continuar</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const PlaylistsPage = () => {
+      const { playlists, createPlaylist, user } = useApp();
+      const [newName, setNewName] = useState('');
+      const [showForm, setShowForm] = useState(false);
+
+      if (!user) return <div className="main-container" style={{ paddingTop: '100px', textAlign: 'center' }}><h2>Inicia sesión para crear listas</h2></div>;
+
+      const handleCreate = (e) => {
+        e.preventDefault();
+        if (newName.trim()) { createPlaylist(newName); setNewName(''); setShowForm(false); }
+      };
+
+      return (
+        <div className="main-container" style={{ paddingTop: '100px' }}>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'30px' }}>
+            <h1>📁 Mis Listas</h1>
+            <button className="btn btn-primary" onClick={() => setShowForm(true)}>+ Nueva Lista</button>
+          </div>
+          {showForm && (
+            <form onSubmit={handleCreate} style={{ marginBottom:'30px', padding:'20px', background:'var(--bg-card)', borderRadius:'10px' }}>
+              <input type="text" className="form-input" placeholder="Nombre de la lista..." value={newName} onChange={e => setNewName(e.target.value)} style={{ marginRight:'15px' }} />
+              <button type="submit" className="btn btn-primary">Crear</button>
+            </form>
+          )}
+          {playlists.length === 0 ? (
+            <div style={{ textAlign:'center', padding:'50px' }}><span style={{ fontSize:'4rem' }}>📋</span><h3>No tienes listas aún</h3></div>
+          ) : (
+            <div className="playlist-grid">
+              {playlists.map(p => (
+                <div key={p.id} className="playlist-card">
+                  <div className="playlist-thumbnail">{p.movies.length > 0 ? '🎬' : '📁'}</div>
+                  <div className="playlist-info"><h3 className="playlist-name">{p.name}</h3><p className="playlist-count">{p.movies.length} películas</p></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const ProfilePage = ({ setCurrentPage }) => {
+      const { user, viewHistory, playlists, userRatings } = useApp();
+      if (!user) return <div className="main-container" style={{ paddingTop: '100px', textAlign: 'center' }}><h2>Inicia sesión</h2></div>;
+
+      return (
+        <div className="profile-container">
+          <div className="profile-header">
+            <div className="profile-avatar">{user.name.charAt(0).toUpperCase()}</div>
+            <div className="profile-info">
+              <h1>{user.name}</h1>
+              <p>{user.email}</p>
+              <div className="profile-stats">
+                <div className="stat-item"><div className="stat-value">{viewHistory.length}</div><div className="stat-label">Vistas</div></div>
+                <div className="stat-item"><div className="stat-value">{playlists.length}</div><div className="stat-label">Listas</div></div>
+                <div className="stat-item"><div className="stat-value">{Object.keys(userRatings).length}</div><div className="stat-label">Calificadas</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const SearchPage = ({ onMovieClick }) => {
+      const { searchQuery, searchResults } = useApp();
+      return (
+        <div className="main-container" style={{ paddingTop: '100px' }}>
+          <h1>🔍 Resultados</h1>
+          {searchQuery && <p style={{color:'var(--text-secondary)', marginBottom:'20px'}}>Buscando: "{searchQuery}" ({searchResults.length} resultados)</p>}
+          <div className="search-results">{searchResults.map(m => <MovieCard key={m.id} movie={m} onClick={onMovieClick} />)}</div>
+        </div>
+      );
+    };
+
+    const LoginPage = ({ setCurrentPage }) => {
+      const { login, register } = useApp();
+      const [isRegister, setIsRegister] = useState(false);
+      const [form, setForm] = useState({ email: '', password: '', name: '' });
+      const [error, setError] = useState('');
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!form.email || !form.password) { setError('Completa todos los campos'); return; }
+        if (isRegister && !form.name) { setError('Ingresa tu nombre'); return; }
+        setError('');
+        isRegister ? register(form.name, form.email, form.password) : login(form.email, form.password);
+      };
+
+      return (
+        <div className="auth-container">
+          <div className="auth-card">
+            <h1 className="auth-title">{isRegister ? 'Crear Cuenta' : 'Iniciar Sesión'}</h1>
+            <p className="auth-subtitle">{isRegister ? 'Únete a StreamFlix' : 'Bienvenido de nuevo'}</p>
+            <form onSubmit={handleSubmit}>
+              {isRegister && <div className="form-group"><label className="form-label">Nombre</label><input type="text" className="form-input" placeholder="Tu nombre" value={form.name} onChange={e => setForm({...form, name:e.target.value})} /></div>}
+              <div className="form-group"><label className="form-label">Correo</label><input type="email" className="form-input" placeholder="tu@email.com" value={form.email} onChange={e => setForm({...form, email:e.target.value})} /></div>
+              <div className="form-group"><label className="form-label">Contraseña</label><input type="password" className="form-input" placeholder="••••••••" value={form.password} onChange={e => setForm({...form, password:e.target.value})} /></div>
+              {error && <p className="form-error">{error}</p>}
+              <button type="submit" className="btn btn-primary" style={{width:'100%', marginTop:'10px'}}>{isRegister ? 'Crear Cuenta' : 'Iniciar Sesión'}</button>
+            </form>
+            <div className="auth-footer">
+              {isRegister ? <p>¿Ya tienes cuenta? <a href="#" onClick={e => {e.preventDefault(); setIsRegister(false);}}>Iniciar Sesión</a></p> : <p>¿No tienes cuenta? <a href="#" onClick={e => {e.preventDefault(); setIsRegister(true);}}>Regístrate</a></p>}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const Footer = () => (
+      <footer className="footer">
+        <div className="footer-content">
+          <div className="footer-section"><h4>StreamFlix</h4><a href="#">Acerca de</a><a href="#">Empleo</a></div>
+          <div className="footer-section"><h4>Ayuda</h4><a href="#">Centro de ayuda</a><a href="#">Términos</a></div>
+          <div className="footer-section"><h4>Legal</h4><a href="#">Términos de servicio</a><a href="#">Privacidad</a></div>
+          <div className="footer-section"><h4>Contacto</h4><a href="#">soporte@streamflix.com</a><a href="#">+1 234 567 890</a></div>
+        </div>
+        <div className="footer-bottom"><p>© 2024 StreamFlix. Todos los derechos reservados.</p></div>
+      </footer>
+    );
+
+    const ToastContainer = () => {
+      const { toasts } = useApp();
+      return (
+        <div className="toast-container">
+          {toasts.map(t => <div key={t.id} className="toast">{t.message}</div>)}
+        </div>
+      );
+    };
+
+    function App() {
+      const [currentPage, setCurrentPage] = useState('home');
+      const [currentMovie, setCurrentMovie] = useState(null);
+
+      const handleMovieClick = (movie) => setCurrentMovie(movie);
+      const handleCloseMovie = () => setCurrentMovie(null);
+
+      const renderPage = () => {
+        switch(currentPage) {
+          case 'home': return <HomePage onMovieClick={handleMovieClick} setCurrentPage={setCurrentPage} />;
+          case 'movies': return <MoviesPage onMovieClick={handleMovieClick} />;
+          case 'recommendations': return <RecommendationsPage onMovieClick={handleMovieClick} />;
+          case 'history': return <HistoryPage onMovieClick={handleMovieClick} />;
+          case 'playlists': return <PlaylistsPage />;
+          case 'profile': return <ProfilePage setCurrentPage={setCurrentPage} />;
+          case 'search': return <SearchPage onMovieClick={handleMovieClick} />;
+          case 'login': return <LoginPage setCurrentPage={setCurrentPage} />;
+          default: return <HomePage onMovieClick={handleMovieClick} setCurrentPage={setCurrentPage} />;
+        }
+      };
+
+      return (
+        <AppProvider>
+          <div className="app">
+            <Header currentPage={currentPage} setCurrentPage={setCurrentPage} />
+            {renderPage()}
+            <Footer />
+            {currentMovie && <MovieDetail movie={currentMovie} onClose={handleCloseMovie} />}
+            <ToastContainer />
+          </div>
+        </AppProvider>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('app')).render(<App />);
+  </script>
+</body>
+</html>
